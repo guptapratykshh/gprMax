@@ -162,7 +162,9 @@ def _mpl_plot_file(file, outputs, fft, show, f, output_dir=None):
                 # Plotting if FFT required
                 if fft:
                     # FFT
-                    freqs, power = fft_power(outputdata, dt)
+                    _, power = fft_power(outputdata, dt)
+                    freqs = np.fft.rfftfreq(outputdata.size, d=dt)
+                    power = power[: freqs.size]
                     pltrange = fft_plot_range(freqs, power)
 
                     # Plot time history of output component

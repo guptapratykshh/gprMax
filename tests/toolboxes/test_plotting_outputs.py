@@ -143,8 +143,7 @@ def test_plot_ascan_fft_of_zero_trace_plots_all_nonnegative_bins(tmp_path, sampl
     freqs = pyplot.gcf().axes[1].lines[-1].get_xdata()
     pyplot.close("all")
 
-    allfreqs = np.fft.fftfreq(samples, dt)
-    np.testing.assert_array_equal(freqs, allfreqs[allfreqs >= 0])
+    np.testing.assert_array_equal(freqs, np.fft.rfftfreq(samples, dt))
 
 
 @pytest.mark.parametrize("samples", [9, 10])
@@ -166,8 +165,22 @@ def test_plot_ascan_fft_of_impulse_plots_all_nonnegative_bins(tmp_path, samples)
     freqs = pyplot.gcf().axes[1].lines[-1].get_xdata()
     pyplot.close("all")
 
-    allfreqs = np.fft.fftfreq(samples, dt)
-    np.testing.assert_array_equal(freqs, allfreqs[allfreqs >= 0])
+    np.testing.assert_array_equal(freqs, np.fft.rfftfreq(samples, dt))
+
+
+def test_plot_ascan_fft_displays_nyquist_tone(tmp_path):
+    dt = 1e-9
+    filename = tmp_path / "nyquist.h5"
+    with h5py.File(filename, "w") as output:
+        output.attrs.update(nrx=1, dt=dt)
+        output["rxs/rx1/Ez"] = np.tile([1.0, -1.0], 4)
+
+    pyplot = mpl_plot(filename, ["Ez"], fft=True, show=False)
+    figure = pyplot.gcf()
+    spectrum = figure.axes[1].lines[-1]
+    np.testing.assert_array_equal(spectrum.get_xdata(), np.fft.rfftfreq(8, dt))
+    np.testing.assert_array_equal(spectrum.get_ydata(), [-np.inf] * 4 + [0.0])
+    pyplot.close(figure)
 
 
 @pytest.mark.parametrize(
