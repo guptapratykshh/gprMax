@@ -271,7 +271,7 @@ def main(argv=None):
         if args.gather:
             parser.error("--trace-group and -gather cannot be used together")
         if args.rx_component != "Vtotal" and not (
-            args.trace_group.startswith(("name:", "study:", "build:", "rxs/", "rx"))
+            args.trace_group.strip("/").startswith(("name:", "study:", "build:", "rxs/", "rx"))
             or args.trace_group.strip("/").isdigit()
         ):
             parser.error("--trace-group requires the Vtotal component")

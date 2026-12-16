@@ -34,6 +34,7 @@ from gprMax.toolboxes.Plotting.plot_Ascan import fft_plot_range
 from gprMax.toolboxes.Plotting.plot_Ascan import main as plot_ascan_main
 from gprMax.toolboxes.Plotting.plot_Ascan import mpl_plot
 from gprMax.toolboxes.Plotting.plot_Bscan import gather_receiver_outputs
+from gprMax.toolboxes.Plotting.plot_Bscan import main as plot_bscan_main
 from gprMax.toolboxes.Plotting.plot_source_wave import check_timewindow
 from gprMax.toolboxes.Plotting.plot_source_wave import mpl_plot as plot_source_wave
 from gprMax.user_objects.cmds_singleuse import TimeWindow
@@ -67,6 +68,18 @@ def test_bscan_gather_does_not_duplicate_first_receiver(tmp_path):
 
     np.testing.assert_array_equal(gathered, [[1, 4], [2, 5], [3, 6]])
     assert dt == 1e-10
+
+
+@pytest.mark.parametrize("selector", ["rxs/rx1", "/rxs/rx1"])
+def test_bscan_trace_group_accepts_absolute_receiver_path(tmp_path, selector):
+    filename = tmp_path / "scan.h5"
+    with h5py.File(filename, "w") as output:
+        output.attrs.update(nrx=1, dt=1e-10)
+        output["rxs/rx1/Ez"] = [[1, 2], [3, 4]]
+
+    plot_bscan_main([str(filename), "Ez", "--trace-group", selector, "-save"])
+
+    assert (tmp_path / "scan_rxs_rx1.png").is_file()
 
 
 @pytest.mark.parametrize("timewindow, dt", [("6e-9", 1.926e-12), ("3e-9", 1.1e-12)])
