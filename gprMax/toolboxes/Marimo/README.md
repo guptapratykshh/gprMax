@@ -16,6 +16,9 @@ identities are skipped with a warning; a missing requested receiver is not
 silently replaced by `rx1`. Review saved numeric selections when upgrading
 from the earlier v4 alphabetical numbering policy.
 
+For live monitoring, fill in **Output prefix** when the basename ends in a digit.
+For example, use `line2` to read `line21.h5` and `line22.h5` as runs 1 and 2.
+
 ## Installation
 
 Install gprMax with the optional dashboard dependencies:

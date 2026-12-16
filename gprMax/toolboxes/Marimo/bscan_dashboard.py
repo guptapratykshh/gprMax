@@ -8,7 +8,6 @@ app = marimo.App(width="medium")
 def _():
     import csv
     import io
-    import re
     import time
     from pathlib import Path
 
@@ -29,41 +28,8 @@ def _():
         gain_label,
         remove_mean_trace,
     )
+    from gprMax.toolboxes.Marimo.trace_files import discover_bases, find_trace_files
     from gprMax.toolboxes.Marimo.trace_matrix import process_trace, stack_traces
-
-    # gprMax per-trace B-scan naming: <base><N>.h5, e.g. cylinder_Bscan_2D1.h5
-    # .. cylinder_Bscan_2D60.h5 for a -n 60 run. \d+ is greedy, so multi-digit
-    # trace numbers parse correctly.
-    TRACE_FILE_RE = re.compile(r"^(.*?)(\d+)\.h5$")
-
-    def discover_bases(directory: str) -> dict[str, int]:
-        """Group .h5 trace files in `directory` by inferred base name."""
-        d = Path(directory)
-        if not directory or not d.is_dir():
-            return {}
-        bases: dict[str, int] = {}
-        for p in sorted(d.glob("*.h5")):
-            if "merged" in p.name.lower():
-                continue
-            m = TRACE_FILE_RE.match(p.name)
-            if m:
-                bases[m.group(1)] = bases.get(m.group(1), 0) + 1
-        return bases
-
-    def find_trace_files(directory: str, base: str) -> list[tuple[int, Path]]:
-        """Trace files for `base` in `directory`, sorted by trace number."""
-        d = Path(directory)
-        if not directory or not base or not d.is_dir():
-            return []
-        found = []
-        for p in d.glob(f"{base}*.h5"):
-            if "merged" in p.name.lower():
-                continue
-            m = TRACE_FILE_RE.match(p.name)
-            if m and m.group(1) == base:
-                found.append((int(m.group(2)), p))
-        found.sort(key=lambda t: t[0])
-        return found
 
     def apply_processing(matrix, time_ns, processing):
         """Background removal then gain, in that order. Returns
@@ -466,6 +432,7 @@ def _(mo):
         placeholder="/absolute/path/to/gprMax/output/directory",
         full_width=True,
     )
+    output_prefix = mo.ui.text(label="Output prefix (optional)", placeholder="e.g. line2")
     mo.output.replace(
         mo.vstack(
             [
@@ -485,22 +452,33 @@ def _(mo):
                 ),
                 mo.md("### Step 1 — Output directory"),
                 directory_input,
+                output_prefix,
             ],
             gap="0.4rem",
         )
     )
-    return (directory_input,)
+    return directory_input, output_prefix
 
 
 # ── Step 2: Base filename ───────────────────────────────────────────────
 @app.cell
-def _(Path, directory_input, discover_bases, mo):
+def _(Path, directory_input, discover_bases, mo, output_prefix):
     _dir = directory_input.value
-    _bases = discover_bases(_dir)
+    _prefix = output_prefix.value.strip()
+    _bases = discover_bases(_dir) if not _prefix else {}
 
     if _dir and not Path(_dir).is_dir():
         _status = mo.callout(mo.md(f"`{_dir}` is not a directory."), kind="danger")
         base_selector = mo.ui.dropdown(options=["—"], value="—", label="Base filename")
+    elif _dir and _prefix:
+        if Path(_prefix).name != _prefix or _prefix == "..":
+            _status = mo.callout(
+                mo.md("Enter a filename prefix without a directory."), kind="danger"
+            )
+            base_selector = mo.ui.dropdown(options=["—"], value="—", label="Base filename")
+        else:
+            base_selector = mo.ui.dropdown(options=[_prefix], value=_prefix, label="Base filename")
+            _status = mo.md(f"Watching for numbered traces with prefix `{_prefix}`.")
     elif not _bases:
         _status = mo.md(
             "_Waiting for `.h5` trace files matching gprMax's per-trace "
@@ -587,7 +565,13 @@ def _(mo):
 # means this only reruns when directory/base actually change.
 @app.cell
 def _(
-    base_selector, directory_input, find_trace_files, list_components, list_recorded_receivers, load_file, mo
+    base_selector,
+    directory_input,
+    find_trace_files,
+    list_components,
+    list_recorded_receivers,
+    load_file,
+    mo,
 ):
     _known_comps = ["Ez"]
     _known_rx = ["rx1"]
